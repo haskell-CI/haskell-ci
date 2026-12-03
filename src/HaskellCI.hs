@@ -34,9 +34,11 @@ import System.IO.Temp        (withSystemTempFile)
 import System.Process        (readProcessWithExitCode)
 
 import Distribution.PackageDescription (GenericPackageDescription, package, packageDescription, testedWith)
-import Distribution.Text
+import Distribution.Text               (display)
 import Distribution.Types.CondTree     (CondBranch (..), CondTree (..))
 import Distribution.Version
+
+import qualified Distribution.Types.VersionInterval as C
 
 import qualified Data.ByteString       as BS
 import qualified Data.List.NonEmpty    as NE
@@ -397,6 +399,19 @@ x <<>> y = Project
 -- Config
 -------------------------------------------------------------------------------
 
+pointVersionInterval :: VersionInterval -> Maybe Version
+pointVersionInterval (VersionInterval (LowerBound v InclusiveBound) (UpperBound u InclusiveBound)) | v == u = Just v
+pointVersionInterval _ = Nothing
+
+intervalToVersionRange :: VersionInterval -> VersionRange
+intervalToVersionRange i = case C.mkVersionIntervals [i] of
+    Nothing -> anyVersion -- should not happen
+    Just is -> fromVersionIntervals is
+
+isTwoDigitGhcVersion :: Version -> Bool
+isTwoDigitGhcVersion (versionNumbers -> [_,_]) = True
+isTwoDigitGhcVersion _ = False
+
 configFromCabalFile
     :: (MonadIO m, MonadDiagnostics m)
     => Config -> (FilePath, GenericPackageDescription) -> m Package
@@ -406,19 +421,19 @@ configFromCabalFile cfg (cabalFile, gpd) = do
 
     let unknownComps = nub [ c | (c,_) <- compilers, c /= Compiler.GHC, c /= Compiler.GHCJS ]
 
-        ghcVerConstrs   = [ vc | (Compiler.GHC,vc) <- compilers ]
-        ghcVerConstrs'  = simplifyVersionRange $ foldr unionVersionRanges noVersion ghcVerConstrs
-        specificGhcVers = nub $ mapMaybe isSpecificVersion ghcVerConstrs
+    let ghcVerConstrs   = [ vc | (Compiler.GHC,vc) <- compilers ]
+    let ghcVerIntervals = asVersionIntervals $ foldr unionVersionRanges noVersion ghcVerConstrs
+    let ghcVerConstrs'  = simplifyVersionRange $ foldr unionVersionRanges noVersion ghcVerConstrs
 
-        ghcjsVerConstrs   = [ vc | (Compiler.GHCJS,vc) <- compilers ]
-        ghcjsVerConstrs'  = simplifyVersionRange $ foldr unionVersionRanges noVersion ghcjsVerConstrs
-        specificGhcjsVers = nub $ mapMaybe isSpecificVersion ghcjsVerConstrs
+    for_ ghcVerIntervals $ \interval -> case pointVersionInterval interval of
+        Nothing -> do
+            putStrLnWarn $ "Non-point (== v) GHC tested-with interval: " ++ display (intervalToVersionRange interval) ++ "; these intervals will be ignored in future haskell-ci versions"
 
-        twoDigitGhcVerConstrs = mapMaybe isTwoDigitGhcVersion ghcVerConstrs :: [Version]
+        Just v -> do
+            when (isTwoDigitGhcVersion v) $ do
+                putStrLnWarn $ "'tested-with:' uses two digit GHC versions (which doesn't match any existing GHC version): " ++ display v
 
-    unless (null twoDigitGhcVerConstrs) $ do
-        putStrLnWarn $ "'tested-with:' uses two digit GHC versions (which don't match any existing GHC version): " ++ intercalate ", " (map display twoDigitGhcVerConstrs)
-        putStrLnInfo $ "Either use wild-card format, for example 'tested-with: GHC ==7.10.*' or a specific existing version 'tested-with: GHC ==7.10.3'"
+    let specificGhcVers = nub $ mapMaybe isSpecificVersion ghcVerConstrs
 
     when (null compilers) $ do
         putStrLnErr (unlines $
@@ -445,18 +460,11 @@ configFromCabalFile cfg (cabalFile, gpd) = do
                      ++ intercalate ", " (map display unknownGhcVers) ++ "\n"
                      ++ "Known GHC versions: " ++ intercalate ", " (map display knownGhcVersions))
 
-    let unknownGhcjsVers = sort $ specificGhcjsVers \\ knownGhcjsVersions
-    unless (null unknownGhcjsVers) $ do
-        putStrLnErr ("'tested-with:' specifically refers to unknown 'GHCJS' versions: "
-                     ++ intercalate ", " (map display unknownGhcjsVers) ++ "\n"
-                     ++ "Known GHCJS versions: " ++ intercalate ", " (map display knownGhcjsVersions))
-
     let knownGhcVersions'
             | cfgLastInSeries cfg = filterLastMajor knownGhcVersions
             | otherwise           = knownGhcVersions
 
     let testedGhcVersions   = filter (`withinRange` ghcVerConstrs') knownGhcVersions'
-    let testedGhcjsVersions = filter (`withinRange` ghcjsVerConstrs') knownGhcjsVersions
 
     when (null testedGhcVersions) $ do
         putStrLnErr "no known GHC version is allowed by the 'tested-with' specification"
@@ -465,9 +473,6 @@ configFromCabalFile cfg (cabalFile, gpd) = do
         compilerRange = S.fromList $
             [ GHC v
             | v <- testedGhcVersions
-            ] ++
-            [ GHCJS v
-            | v <- testedGhcjsVersions
             ]
 
     let pkg = Pkg pkgNameStr compilerRange (takeDirectory cabalFile) gpd
@@ -479,10 +484,5 @@ configFromCabalFile cfg (cabalFile, gpd) = do
         $ sortBy (flip compare)
         $ knownGhcVersions
 
-    isTwoDigitGhcVersion :: VersionRange -> Maybe Version
-    isTwoDigitGhcVersion vr = isSpecificVersion vr >>= t
-      where
-        t v | [_,_] <- versionNumbers v = Just v
-        t _                             = Nothing
 
     filterLastMajor = map maximum . groupBy ((==) `on` ghcMajVer)

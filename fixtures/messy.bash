@@ -1,4 +1,8 @@
 # SUCCESS
+# *WARNING* Non-point (== v) GHC tested-with interval: >=7.8 && <9; these intervals will be ignored in future haskell-ci versions
+# *WARNING* Non-point (== v) GHC tested-with interval: >=7.8 && <9; these intervals will be ignored in future haskell-ci versions
+# *WARNING* Non-point (== v) GHC tested-with interval: >=7.8 && <9; these intervals will be ignored in future haskell-ci versions
+# *WARNING* Non-point (== v) GHC tested-with interval: >=7.8 && <9; these intervals will be ignored in future haskell-ci versions
 # *INFO* Generating Bash script for testing for GHC versions: ghc-head 8.0.1 8.0.2 8.2.1 8.2.2 8.4.1 8.4.2 8.4.3 8.4.4 8.6.1 8.6.2 8.6.3 8.6.4 8.6.5 8.8.1 8.8.2 8.8.3 8.8.4 8.10.1 8.10.2 8.10.3 8.10.4 8.10.5 8.10.6 8.10.7
 #!/bin/bash
 # shellcheck disable=SC2086,SC2016,SC2046

@@ -1,5 +1,6 @@
 # SUCCESS
-# *INFO* Generating Bash script for testing for GHC versions: 8.0.1 8.0.2 8.2.1 8.2.2 8.4.1 8.4.2 8.4.3 8.4.4 8.6.1 8.6.2 8.6.3 8.6.4 8.6.5 8.8.1 8.8.2 8.8.3 8.8.4 8.10.1 8.10.2 8.10.3 8.10.4 8.10.5 8.10.6 8.10.7 9.0.1 9.0.2 9.2.1 9.2.2 9.2.3 9.2.4 9.2.5 9.2.6 9.2.7 9.2.8 9.4.1 9.4.2 9.4.3 9.4.4 9.4.5 9.4.6 9.4.7 9.4.8 9.6.1 9.6.2 9.6.3 9.6.4 9.6.5 9.6.6 9.6.7 9.8.1 9.8.2 9.8.3 9.8.4 9.10.1 9.10.2 9.10.3 9.12.1 9.12.2 9.12.4 9.14.1 10.0.1 ghcjs-8.4
+# *WARNING* Non-point (== v) GHC tested-with interval: >=7.0; these intervals will be ignored in future haskell-ci versions
+# *INFO* Generating Bash script for testing for GHC versions: 8.0.1 8.0.2 8.2.1 8.2.2 8.4.1 8.4.2 8.4.3 8.4.4 8.6.1 8.6.2 8.6.3 8.6.4 8.6.5 8.8.1 8.8.2 8.8.3 8.8.4 8.10.1 8.10.2 8.10.3 8.10.4 8.10.5 8.10.6 8.10.7 9.0.1 9.0.2 9.2.1 9.2.2 9.2.3 9.2.4 9.2.5 9.2.6 9.2.7 9.2.8 9.4.1 9.4.2 9.4.3 9.4.4 9.4.5 9.4.6 9.4.7 9.4.8 9.6.1 9.6.2 9.6.3 9.6.4 9.6.5 9.6.6 9.6.7 9.8.1 9.8.2 9.8.3 9.8.4 9.10.1 9.10.2 9.10.3 9.12.1 9.12.2 9.12.4 9.14.1 10.0.1
 #!/bin/bash
 # shellcheck disable=SC2086,SC2016,SC2046
 # REGENDATA ["--doctest","--doctest-version=^>=0.20","bash","doctest-version.project"]
@@ -386,8 +387,8 @@ GHCJSARITH=0
 put_info "HCNUMVER: $HCNUMVER"
 
 # Args for shorter/nicer commands
-if [ $((GHCJSARITH || ! GHCJSARITH)) -ne 0 ] ; then ARG_TESTS=--enable-tests; else ARG_TESTS=--disable-tests; fi
-if [ $((GHCJSARITH || ! GHCJSARITH)) -ne 0 ] ; then ARG_BENCH=--enable-benchmarks; else ARG_BENCH=--disable-benchmarks; fi
+if [ 1 -ne 0 ] ; then ARG_TESTS=--enable-tests; else ARG_TESTS=--disable-tests; fi
+if [ 1 -ne 0 ] ; then ARG_BENCH=--enable-benchmarks; else ARG_BENCH=--disable-benchmarks; fi
 ARG_COMPILER="--ghc --with-compiler=$HC"
 
 put_info "tests/benchmarks: $ARG_TESTS $ARG_BENCH"
@@ -449,8 +450,8 @@ run_cmd cabal-plan --version
 # install doctest
 put_info "install doctest"
 # install doctest
-run_cmd_if $((! GHCJSARITH)) $CABAL v2-install $ARG_COMPILER --ignore-project -j doctest --constraint='doctest ^>=0.20'
-run_cmd_if $((! GHCJSARITH)) doctest --version
+run_cmd $CABAL v2-install $ARG_COMPILER --ignore-project -j doctest --constraint='doctest ^>=0.20'
+run_cmd doctest --version
 
 # initial cabal.project for sdist
 put_info "initial cabal.project for sdist"
@@ -476,8 +477,8 @@ PKGDIR_splitmix="$(find "$BUILDDIR/unpacked" -maxdepth 1 -type d -regex '.*/spli
 run_cmd touch cabal.project
 run_cmd touch cabal.project.local
 echo_to cabal.project "packages: ${PKGDIR_splitmix}"
-echo_if_to $((GHCJSARITH || ! GHCJSARITH && HCNUMVER >= 80200)) cabal.project "package splitmix"
-echo_if_to $((GHCJSARITH || ! GHCJSARITH && HCNUMVER >= 80200)) cabal.project "    ghc-options: -Werror=missing-methods"
+echo_if_to $((HCNUMVER >= 80200)) cabal.project "package splitmix"
+echo_if_to $((HCNUMVER >= 80200)) cabal.project "    ghc-options: -Werror=missing-methods"
 cat >> cabal.project <<EOF
 EOF
 $HCPKG list --simple-output --names-only | perl -ne 'for (split /\s+/) { print "constraints: $_ installed\n" unless /^(splitmix)$/; }' >> cabal.project.local
@@ -504,12 +505,12 @@ run_cmd $CABAL v2-build $ARG_COMPILER $ARG_TESTS $ARG_BENCH all
 
 # tests
 put_info "tests"
-run_cmd_if $((! GHCJSARITH)) $CABAL v2-test $ARG_COMPILER $ARG_TESTS $ARG_BENCH all --test-show-details=direct
+run_cmd $CABAL v2-test $ARG_COMPILER $ARG_TESTS $ARG_BENCH all --test-show-details=direct
 
 # doctest
 put_info "doctest"
-change_dir_if $((! GHCJSARITH)) ${PKGDIR_splitmix}
-run_cmd_if $((! GHCJSARITH)) doctest  -XHaskell2010 src src-compat
+change_dir "${PKGDIR_splitmix}"
+run_cmd doctest  -XHaskell2010 src src-compat
 
 # cabal check
 put_info "cabal check"
@@ -519,7 +520,7 @@ change_dir "$BUILDDIR"
 
 # haddock
 put_info "haddock"
-run_cmd_if $((! GHCJSARITH)) $CABAL v2-haddock --haddock-all $ARG_COMPILER --with-haddock $HADDOCK $ARG_TESTS $ARG_BENCH all
+run_cmd $CABAL v2-haddock --haddock-all $ARG_COMPILER --with-haddock $HADDOCK $ARG_TESTS $ARG_BENCH all
 
 # unconstrained build
 put_info "unconstrained build"
