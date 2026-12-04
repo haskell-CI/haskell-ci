@@ -1,6 +1,6 @@
 cabal-version:      2.2
 name:               haskell-ci
-version:            0.19.20261203
+version:            0.19.20261204
 synopsis:           Haskell CI script generator
 description:
   Script generator (@haskell-ci@) for
@@ -31,7 +31,7 @@ tested-with:
    || ==9.8.4
    || ==9.10.3
    || ==9.12.4
-   || ==9.14.1
+   || ==9.14.2
 
 extra-source-files: CHANGELOG.md
 extra-source-files:

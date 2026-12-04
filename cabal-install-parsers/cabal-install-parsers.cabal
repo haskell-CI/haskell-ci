@@ -30,7 +30,7 @@ tested-with:
    || ==9.8.4
    || ==9.10.3
    || ==9.12.4
-   || ==9.14.1
+   || ==9.14.2
 
 extra-source-files:
   Changelog.md
